@@ -14,26 +14,7 @@ let currentShape = 0;
 let score = 100;
 let strokes = [];
 
-const shapes = [
-  {
-    name: "Square",
-    blueprint: [{ x: 0.09, y: 0.43 }, { x: 0.23, y: 0.43 }, { x: 0.23, y: 0.60 }, { x: 0.09, y: 0.60 }],
-    wall: [{ x: 0.57, y: 0.46 }, { x: 0.68, y: 0.46 }, { x: 0.68, y: 0.60 }, { x: 0.57, y: 0.60 }]
-  },
-  {
-    name: "Triangle",
-    blueprint: [{ x: 0.16, y: 0.38 }, { x: 0.27, y: 0.62 }, { x: 0.05, y: 0.62 }],
-    wall: [{ x: 0.78, y: 0.43 }, { x: 0.91, y: 0.66 }, { x: 0.65, y: 0.66 }]
-  },
-  {
-    name: "Circle",
-    blueprint: "circle",
-    wall: "circle"
-  }
-];
-
-const circleBlueprint = { cx: 0.16, cy: 0.51, rx: 0.105, ry: 0.13 };
-const circleWall = { cx: 0.76, cy: 0.83, rx: 0.095, ry: 0.105 };
+const shapeNames = ["Square", "Triangle", "Circle"];
 
 function resize() {
   const rect = canvas.getBoundingClientRect();
@@ -42,7 +23,7 @@ function resize() {
   canvas.height = Math.round(rect.height * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   scene = { width: rect.width, height: rect.height };
-  if (!mouse.x) mouse = { x: rect.width * 0.5, y: rect.height * 0.7 };
+  if (!mouse.x) mouse = { x: rect.width * 0.18, y: rect.height * 0.52 };
   draw();
 }
 
@@ -71,8 +52,7 @@ function dome(cx, top, width, height) {
   ctx.fill();
   ctx.clip();
   for (let i = 0; i < 11; i++) {
-    const x = cx - width / 2 + i * width / 10;
-    line(x, top + height * 0.25, cx, top + height, "#7c684f", 1);
+    line(cx - width / 2 + i * width / 10, top + height * 0.25, cx, top + height, "#7c684f", 1);
   }
   ctx.restore();
   line(cx - width / 2, top + height, cx + width / 2, top + height, "#4f4033", 4);
@@ -84,20 +64,47 @@ function drawScaffold(w, h) {
   rect(w * 0.49, h * 0.38, w * 0.5, h * 0.62, "#b09a78");
   rect(w * 0.47, h * 0.38, 10, h * 0.62, "#75624b");
   rect(w * 0.99 - 10, h * 0.38, 10, h * 0.62, "#75624b");
-
-  for (let i = 0; i < 5; i++) {
-    line(w * (0.51 + i * 0.115), h * 0.36, w * (0.51 + i * 0.115), h * 0.99, "#554a3d", 5);
-  }
-  for (let i = 0; i < 5; i++) {
-    line(w * 0.49, h * (0.46 + i * 0.13), w * 0.99, h * (0.46 + i * 0.13), "#554a3d", 4);
-  }
-  for (let i = 0; i < 4; i++) {
-    line(w * (0.51 + i * 0.115), h * 0.36, w * (0.625 + i * 0.115), h * 0.99, "#3d342b", 3);
-  }
+  for (let i = 0; i < 5; i++) line(w * (0.51 + i * 0.115), h * 0.36, w * (0.51 + i * 0.115), h * 0.99, "#554a3d", 5);
+  for (let i = 0; i < 5; i++) line(w * 0.49, h * (0.46 + i * 0.13), w * 0.99, h * (0.46 + i * 0.13), "#554a3d", 4);
+  for (let i = 0; i < 4; i++) line(w * (0.51 + i * 0.115), h * 0.36, w * (0.625 + i * 0.115), h * 0.99, "#3d342b", 3);
 }
 
-function normalizedPoint(p, w, h) {
-  return { x: p.x * w, y: p.y * h };
+function anchors(w, h) {
+  return {
+    blueprint: { x: w * 0.18, y: h * 0.51 },
+    wall: { x: w * 0.74, y: h * 0.64 }
+  };
+}
+
+function blueprintSquare(w, h) {
+  const a = anchors(w, h).blueprint;
+  const s = Math.min(w * 0.065, h * 0.09);
+  return [{ x: a.x - s, y: a.y - s }, { x: a.x + s, y: a.y - s },
+    { x: a.x + s, y: a.y + s }, { x: a.x - s, y: a.y + s }];
+}
+
+function blueprintTriangle(w, h) {
+  const a = anchors(w, h).blueprint;
+  const s = Math.min(w * 0.07, h * 0.10);
+  return [{ x: a.x, y: a.y - s }, { x: a.x + s, y: a.y + s }, { x: a.x - s, y: a.y + s }];
+}
+
+function blueprintCircle(w, h) {
+  const a = anchors(w, h).blueprint;
+  return { x: a.x, y: a.y, rx: Math.min(w * 0.065, h * 0.09), ry: Math.min(w * 0.065, h * 0.09) };
+}
+
+function scaledPoint(point, w, h) {
+  const a = anchors(w, h);
+  return { x: a.wall.x + (point.x - a.blueprint.x) * 2, y: a.wall.y + (point.y - a.blueprint.y) * 2 };
+}
+
+function targetPoints(w, h, shapeIndex) {
+  if (shapeIndex === 0) return blueprintSquare(w, h).map(p => scaledPoint(p, w, h));
+  if (shapeIndex === 1) return blueprintTriangle(w, h).map(p => scaledPoint(p, w, h));
+  const c = blueprintCircle(w, h);
+  const a = anchors(w, h);
+  return { x: a.wall.x, y: a.wall.y, rx: c.rx * 2, ry: c.ry * 2 };
 }
 
 function drawBlueprint(w, h) {
@@ -107,28 +114,23 @@ function drawBlueprint(w, h) {
   ctx.lineWidth = 3;
   ctx.fillRect(bx, by, bw, bh);
   ctx.strokeRect(bx, by, bw, bh);
-
   ctx.fillStyle = "#5d4d36";
   ctx.font = "bold 15px Georgia";
   ctx.fillText("MINIATURE BLUEPRINT", bx + 10, by + 23);
 
-  ctx.strokeStyle = "#66584a";
-  ctx.lineWidth = 2;
-  shapes.forEach((shape, index) => {
+  [0, 1, 2].forEach(i => {
     ctx.save();
     ctx.beginPath();
-    if (shape.blueprint === "circle") {
-      ctx.ellipse(circleBlueprint.cx * w, circleBlueprint.cy * h,
-        circleBlueprint.rx * w, circleBlueprint.ry * h, 0, 0, Math.PI * 2);
+    if (i === 2) {
+      const c = blueprintCircle(w, h);
+      ctx.ellipse(c.x, c.y, c.rx, c.ry, 0, 0, Math.PI * 2);
     } else {
-      shape.blueprint.forEach((p, i) => {
-        const q = normalizedPoint(p, w, h);
-        i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
-      });
+      const points = i === 0 ? blueprintSquare(w, h) : blueprintTriangle(w, h);
+      points.forEach((p, index) => index ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
       ctx.closePath();
     }
-    ctx.strokeStyle = index === currentShape ? "#c53d32" : "#66584a";
-    ctx.lineWidth = index === currentShape ? 4 : 2;
+    ctx.strokeStyle = i === currentShape ? "#c53d32" : "#66584a";
+    ctx.lineWidth = i === currentShape ? 4 : 2;
     ctx.stroke();
     ctx.restore();
   });
@@ -141,38 +143,31 @@ function drawWall(w, h) {
   ctx.strokeStyle = "#a58b63";
   ctx.lineWidth = 2;
   ctx.strokeRect(x, y, ww, hh);
-
   ctx.fillStyle = "#6e5d48";
   ctx.font = "bold 16px Georgia";
-  ctx.fillText("GIANT TARGET WALL", x + 18, y + 28);
+  ctx.fillText("2:1 TARGET WALL", x + 18, y + 28);
 
   ctx.strokeStyle = "#9a7f53";
   ctx.globalAlpha = 0.28;
-  ctx.lineWidth = 1;
   for (let i = 1; i < 8; i++) line(x + ww * i / 8, y, x + ww * i / 8, y + hh, "#9a7f53", 1);
   for (let i = 1; i < 6; i++) line(x, y + hh * i / 6, x + ww, y + hh * i / 6, "#9a7f53", 1);
   ctx.globalAlpha = 1;
 
-  shapes.forEach((shape, index) => {
-    if (index > currentShape) return;
+  for (let i = 0; i <= currentShape; i++) {
+    const target = targetPoints(w, h, i);
     ctx.save();
     ctx.beginPath();
-    if (shape.wall === "circle") {
-      ctx.ellipse(circleWall.cx * w, circleWall.cy * h, circleWall.rx * w, circleWall.ry * h,
-        0, 0, Math.PI * 2);
-    } else {
-      shape.wall.forEach((p, i) => {
-        const q = normalizedPoint(p, w, h);
-        i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
-      });
+    if (i === 2) ctx.ellipse(target.x, target.y, target.rx, target.ry, 0, 0, Math.PI * 2);
+    else {
+      target.forEach((p, index) => index ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
       ctx.closePath();
     }
-    ctx.strokeStyle = index < currentShape ? "#3f6f55" : "#d0a934";
-    ctx.lineWidth = index === currentShape ? 5 : 3;
-    ctx.setLineDash(index === currentShape ? [10, 7] : []);
+    ctx.strokeStyle = i === currentShape ? "#d0a934" : "#3f6f55";
+    ctx.lineWidth = i === currentShape ? 5 : 3;
+    ctx.setLineDash(i === currentShape ? [10, 7] : []);
     ctx.stroke();
     ctx.restore();
-  });
+  }
 
   ctx.strokeStyle = "#3f6f55";
   ctx.lineWidth = 4;
@@ -187,8 +182,10 @@ function drawWall(w, h) {
 
 function drawPantograph(w, h) {
   const pivot = { x: w * 0.44, y: h * 0.76 };
+  const a = anchors(w, h);
+  const tip = { x: a.wall.x + (mouse.x - a.blueprint.x) * 2, y: a.wall.y + (mouse.y - a.blueprint.y) * 2 };
   line(pivot.x, pivot.y, mouse.x, mouse.y, "#3b3027", 7);
-  line(pivot.x + 18, pivot.y - 8, mouse.x - 12, mouse.y - 12, "#a56f32", 5);
+  line(pivot.x + 18, pivot.y - 8, tip.x - 12, tip.y - 12, "#a56f32", 5);
   ctx.fillStyle = "#3b3027";
   ctx.beginPath();
   ctx.arc(pivot.x, pivot.y, 10, 0, Math.PI * 2);
@@ -198,9 +195,14 @@ function drawPantograph(w, h) {
   ctx.rotate(-0.5);
   ctx.fillStyle = "#2e2924";
   ctx.fillRect(-8, -27, 16, 38);
-  ctx.fillStyle = "#bfc0bd";
-  ctx.fillRect(-4, 9, 8, 24);
   ctx.restore();
+  ctx.fillStyle = "#2e2924";
+  ctx.beginPath();
+  ctx.arc(tip.x, tip.y, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fff7dc";
+  ctx.font = "bold 14px Georgia";
+  ctx.fillText("SCALE 2:1", w * 0.42, h * 0.20);
 }
 
 function draw() {
@@ -219,33 +221,19 @@ function pointerPosition(event) {
   return { x: event.clientX - rect.left, y: event.clientY - rect.top };
 }
 
-function pointSegmentDistance(p, a, b) {
-  const dx = b.x - a.x, dy = b.y - a.y;
-  const lengthSquared = dx * dx + dy * dy;
-  if (!lengthSquared) return Math.hypot(p.x - a.x, p.y - a.y);
-  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared));
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
-}
-
 function targetSamples(shapeIndex) {
   const w = scene.width, h = scene.height;
-  const shape = shapes[shapeIndex];
+  const target = targetPoints(w, h, shapeIndex);
   const samples = [];
-  if (shape.wall === "circle") {
-    for (let i = 0; i < 64; i++) {
-      const a = i / 64 * Math.PI * 2;
-      samples.push({
-        x: circleWall.cx * w + Math.cos(a) * circleWall.rx * w,
-        y: circleWall.cy * h + Math.sin(a) * circleWall.ry * h
-      });
+  if (shapeIndex === 2) {
+    for (let i = 0; i < 72; i++) {
+      const angle = i / 72 * Math.PI * 2;
+      samples.push({ x: target.x + Math.cos(angle) * target.rx, y: target.y + Math.sin(angle) * target.ry });
     }
   } else {
-    const points = shape.wall.map(p => normalizedPoint(p, w, h));
-    for (let i = 0; i < points.length; i++) {
-      const a = points[i], b = points[(i + 1) % points.length];
-      for (let j = 0; j <= 18; j++) {
-        samples.push({ x: a.x + (b.x - a.x) * j / 18, y: a.y + (b.y - a.y) * j / 18 });
-      }
+    for (let i = 0; i < target.length; i++) {
+      const a = target[i], b = target[(i + 1) % target.length];
+      for (let j = 0; j <= 20; j++) samples.push({ x: a.x + (b.x - a.x) * j / 20, y: a.y + (b.y - a.y) * j / 20 });
     }
   }
   return samples;
@@ -253,54 +241,56 @@ function targetSamples(shapeIndex) {
 
 function evaluateShape() {
   const samples = targetSamples(currentShape);
+  const points = strokes.flat();
+  if (!points.length) return;
   const visited = new Set();
-  let accurate = 0;
-  strokes.forEach(stroke => stroke.forEach(p => {
-    let nearest = Infinity;
-    let nearestIndex = -1;
+  let accurateCount = 0;
+  points.forEach(p => {
+    let nearest = Infinity, nearestIndex = -1;
     samples.forEach((s, i) => {
       const d = Math.hypot(p.x - s.x, p.y - s.y);
       if (d < nearest) { nearest = d; nearestIndex = i; }
     });
-    if (nearest < 18) { accurate++; visited.add(nearestIndex); }
-  }));
+    if (nearest < 22) {
+      accurateCount++;
+      visited.add(nearestIndex);
+    }
+  });
   const coverage = visited.size / samples.length;
-  const accuracy = accurate ? Math.max(0, 100 - (strokes.flat().filter(p =>
-    Math.min(...samples.map(s => Math.hypot(p.x - s.x, p.y - s.y))) > 18).length /
-    Math.max(1, strokes.flat().length) * 100) : 0;
-  if (coverage >= 0.72 && accuracy >= 55) {
-    score = Math.max(0, Math.min(100, Math.round(coverage * 60 + accuracy * 0.4)));
+  const accuracy = accurateCount / points.length;
+  if (coverage >= 0.68 && accuracy >= 0.58) {
+    score = Math.max(0, Math.min(100, Math.round(coverage * 55 + accuracy * 45)));
     strokes = [];
-    if (currentShape === shapes.length - 1) {
+    if (currentShape === 2) {
       completed = true;
       statusText.textContent = "Complete";
-      progressText.textContent = `3 / 3 shapes · Score ${score}`;
+      progressText.textContent = `3 / 3 scales · Score ${score}`;
       successPanel.hidden = false;
-      startButton.textContent = "Phase Complete";
+      startButton.textContent = "Scale Practice Complete";
       startButton.disabled = true;
     } else {
       currentShape++;
-      statusText.textContent = `Trace ${shapes[currentShape].name}`;
-      progressText.textContent = `${currentShape} / 3 shapes · Score ${score}`;
+      statusText.textContent = `Trace ${shapeNames[currentShape]}`;
+      progressText.textContent = `${currentShape} / 3 scales · Score ${score}`;
     }
-  } else if (coverage > 0.15) {
-    statusText.textContent = "Keep tracing closer to the guide";
+  } else {
+    statusText.textContent = "Keep the 2:1 drawing aligned";
   }
 }
 
 canvas.addEventListener("mousemove", event => {
   mouse = pointerPosition(event);
   if (!started || completed) return;
-  if (drawing) {
-    strokes[strokes.length - 1].push({ x: mouse.x, y: mouse.y });
-  }
+  if (drawing) strokes[strokes.length - 1].push(scaledPoint(mouse, scene.width, scene.height));
 });
 
 canvas.addEventListener("mousedown", event => {
   if (!started || completed) return;
   mouse = pointerPosition(event);
+  const panel = { x: scene.width * 0.035, y: scene.height * 0.27, w: scene.width * 0.30, h: scene.height * 0.49 };
+  if (mouse.x < panel.x || mouse.x > panel.x + panel.w || mouse.y < panel.y || mouse.y > panel.y + panel.h) return;
   drawing = true;
-  strokes.push([{ x: mouse.x, y: mouse.y }]);
+  strokes.push([scaledPoint(mouse, scene.width, scene.height)]);
 });
 
 window.addEventListener("mouseup", () => {
@@ -318,8 +308,8 @@ startButton.addEventListener("click", () => {
   strokes = [];
   successPanel.hidden = true;
   statusText.textContent = "Trace Square";
-  progressText.textContent = "0 / 3 shapes · Score 100";
-  startButton.textContent = "Tracing Started";
+  progressText.textContent = "0 / 3 scales · Score 100";
+  startButton.textContent = "Scale Practice Started";
   startButton.disabled = true;
   draw();
 });
