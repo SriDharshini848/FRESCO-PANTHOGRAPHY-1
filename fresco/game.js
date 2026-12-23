@@ -1,18 +1,23 @@
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const startButton = document.getElementById("startButton");
+const restartButton = document.getElementById("restartButton");
 const statusText = document.getElementById("status");
 const progressText = document.getElementById("progress");
+const timeText = document.getElementById("time");
 const successPanel = document.getElementById("success");
+const failurePanel = document.getElementById("failure");
 
 let started = false;
-let completed = false;
+let finished = false;
 let drawing = false;
 let mouse = { x: 0, y: 0 };
 let scene = {};
 let currentShape = 0;
 let score = 100;
 let strokes = [];
+let remaining = 60;
+let timer = null;
 
 const shapeNames = ["Square", "Triangle", "Circle"];
 
@@ -51,9 +56,7 @@ function dome(cx, top, width, height) {
   ctx.fillStyle = "#a99578";
   ctx.fill();
   ctx.clip();
-  for (let i = 0; i < 11; i++) {
-    line(cx - width / 2 + i * width / 10, top + height * 0.25, cx, top + height, "#7c684f", 1);
-  }
+  for (let i = 0; i < 11; i++) line(cx - width / 2 + i * width / 10, top + height * 0.25, cx, top + height, "#7c684f", 1);
   ctx.restore();
   line(cx - width / 2, top + height, cx + width / 2, top + height, "#4f4033", 4);
 }
@@ -70,28 +73,25 @@ function drawScaffold(w, h) {
 }
 
 function anchors(w, h) {
-  return {
-    blueprint: { x: w * 0.18, y: h * 0.51 },
-    wall: { x: w * 0.74, y: h * 0.64 }
-  };
+  return { blueprint: { x: w * 0.18, y: h * 0.51 }, wall: { x: w * 0.74, y: h * 0.64 } };
 }
 
-function blueprintSquare(w, h) {
+function square(w, h) {
   const a = anchors(w, h).blueprint;
   const s = Math.min(w * 0.065, h * 0.09);
-  return [{ x: a.x - s, y: a.y - s }, { x: a.x + s, y: a.y - s },
-    { x: a.x + s, y: a.y + s }, { x: a.x - s, y: a.y + s }];
+  return [{ x: a.x - s, y: a.y - s }, { x: a.x + s, y: a.y - s }, { x: a.x + s, y: a.y + s }, { x: a.x - s, y: a.y + s }];
 }
 
-function blueprintTriangle(w, h) {
+function triangle(w, h) {
   const a = anchors(w, h).blueprint;
   const s = Math.min(w * 0.07, h * 0.10);
   return [{ x: a.x, y: a.y - s }, { x: a.x + s, y: a.y + s }, { x: a.x - s, y: a.y + s }];
 }
 
-function blueprintCircle(w, h) {
+function circle(w, h) {
   const a = anchors(w, h).blueprint;
-  return { x: a.x, y: a.y, rx: Math.min(w * 0.065, h * 0.09), ry: Math.min(w * 0.065, h * 0.09) };
+  const r = Math.min(w * 0.065, h * 0.09);
+  return { x: a.x, y: a.y, rx: r, ry: r };
 }
 
 function scaledPoint(point, w, h) {
@@ -99,11 +99,10 @@ function scaledPoint(point, w, h) {
   return { x: a.wall.x + (point.x - a.blueprint.x) * 2, y: a.wall.y + (point.y - a.blueprint.y) * 2 };
 }
 
-function targetPoints(w, h, shapeIndex) {
-  if (shapeIndex === 0) return blueprintSquare(w, h).map(p => scaledPoint(p, w, h));
-  if (shapeIndex === 1) return blueprintTriangle(w, h).map(p => scaledPoint(p, w, h));
-  const c = blueprintCircle(w, h);
-  const a = anchors(w, h);
+function targetPoints(w, h, index) {
+  if (index === 0) return square(w, h).map(p => scaledPoint(p, w, h));
+  if (index === 1) return triangle(w, h).map(p => scaledPoint(p, w, h));
+  const c = circle(w, h), a = anchors(w, h);
   return { x: a.wall.x, y: a.wall.y, rx: c.rx * 2, ry: c.ry * 2 };
 }
 
@@ -122,10 +121,10 @@ function drawBlueprint(w, h) {
     ctx.save();
     ctx.beginPath();
     if (i === 2) {
-      const c = blueprintCircle(w, h);
+      const c = circle(w, h);
       ctx.ellipse(c.x, c.y, c.rx, c.ry, 0, 0, Math.PI * 2);
     } else {
-      const points = i === 0 ? blueprintSquare(w, h) : blueprintTriangle(w, h);
+      const points = i === 0 ? square(w, h) : triangle(w, h);
       points.forEach((p, index) => index ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
       ctx.closePath();
     }
@@ -182,27 +181,20 @@ function drawWall(w, h) {
 
 function drawPantograph(w, h) {
   const pivot = { x: w * 0.44, y: h * 0.76 };
-  const a = anchors(w, h);
-  const tip = { x: a.wall.x + (mouse.x - a.blueprint.x) * 2, y: a.wall.y + (mouse.y - a.blueprint.y) * 2 };
+  const tip = scaledPoint(mouse, w, h);
   line(pivot.x, pivot.y, mouse.x, mouse.y, "#3b3027", 7);
   line(pivot.x + 18, pivot.y - 8, tip.x - 12, tip.y - 12, "#a56f32", 5);
   ctx.fillStyle = "#3b3027";
   ctx.beginPath();
   ctx.arc(pivot.x, pivot.y, 10, 0, Math.PI * 2);
   ctx.fill();
-  ctx.save();
-  ctx.translate(mouse.x, mouse.y);
-  ctx.rotate(-0.5);
-  ctx.fillStyle = "#2e2924";
-  ctx.fillRect(-8, -27, 16, 38);
-  ctx.restore();
   ctx.fillStyle = "#2e2924";
   ctx.beginPath();
   ctx.arc(tip.x, tip.y, 7, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#fff7dc";
   ctx.font = "bold 14px Georgia";
-  ctx.fillText("SCALE 2:1", w * 0.42, h * 0.20);
+  ctx.fillText("2:1", w * 0.42, h * 0.20);
 }
 
 function draw() {
@@ -213,7 +205,7 @@ function draw() {
   drawBlueprint(w, h);
   drawWall(w, h);
   drawPantograph(w, h);
-  if (started && !completed) requestAnimationFrame(draw);
+  if (started && !finished) requestAnimationFrame(draw);
 }
 
 function pointerPosition(event) {
@@ -221,14 +213,14 @@ function pointerPosition(event) {
   return { x: event.clientX - rect.left, y: event.clientY - rect.top };
 }
 
-function targetSamples(shapeIndex) {
+function targetSamples(index) {
   const w = scene.width, h = scene.height;
-  const target = targetPoints(w, h, shapeIndex);
+  const target = targetPoints(w, h, index);
   const samples = [];
-  if (shapeIndex === 2) {
+  if (index === 2) {
     for (let i = 0; i < 72; i++) {
-      const angle = i / 72 * Math.PI * 2;
-      samples.push({ x: target.x + Math.cos(angle) * target.rx, y: target.y + Math.sin(angle) * target.ry });
+      const a = i / 72 * Math.PI * 2;
+      samples.push({ x: target.x + Math.cos(a) * target.rx, y: target.y + Math.sin(a) * target.ry });
     }
   } else {
     for (let i = 0; i < target.length; i++) {
@@ -244,48 +236,63 @@ function evaluateShape() {
   const points = strokes.flat();
   if (!points.length) return;
   const visited = new Set();
-  let accurateCount = 0;
+  let accurate = 0;
   points.forEach(p => {
     let nearest = Infinity, nearestIndex = -1;
     samples.forEach((s, i) => {
       const d = Math.hypot(p.x - s.x, p.y - s.y);
       if (d < nearest) { nearest = d; nearestIndex = i; }
     });
-    if (nearest < 22) {
-      accurateCount++;
-      visited.add(nearestIndex);
-    }
+    if (nearest < 22) { accurate++; visited.add(nearestIndex); }
   });
   const coverage = visited.size / samples.length;
-  const accuracy = accurateCount / points.length;
+  const accuracy = accurate / points.length;
   if (coverage >= 0.68 && accuracy >= 0.58) {
     score = Math.max(0, Math.min(100, Math.round(coverage * 55 + accuracy * 45)));
     strokes = [];
     if (currentShape === 2) {
-      completed = true;
-      statusText.textContent = "Complete";
-      progressText.textContent = `3 / 3 scales · Score ${score}`;
-      successPanel.hidden = false;
-      startButton.textContent = "Scale Practice Complete";
-      startButton.disabled = true;
+      finishChallenge(true);
     } else {
       currentShape++;
       statusText.textContent = `Trace ${shapeNames[currentShape]}`;
-      progressText.textContent = `${currentShape} / 3 scales · Score ${score}`;
+      progressText.textContent = `${currentShape} / 3 shapes · Score ${score}`;
     }
   } else {
-    statusText.textContent = "Keep the 2:1 drawing aligned";
+    statusText.textContent = "Accuracy low — retrace";
+    score = Math.max(0, score - 5);
+    progressText.textContent = `${currentShape} / 3 shapes · Score ${score}`;
   }
+}
+
+function finishChallenge(won) {
+  finished = true;
+  drawing = false;
+  clearInterval(timer);
+  if (won) {
+    statusText.textContent = "Complete";
+    progressText.textContent = `3 / 3 shapes · Score ${score}`;
+    successPanel.hidden = false;
+  } else {
+    statusText.textContent = "Time up";
+    failurePanel.hidden = false;
+  }
+  startButton.textContent = "Challenge Ended";
+  startButton.disabled = true;
+  restartButton.hidden = false;
+}
+
+function loseOnTimeout() {
+  if (remaining <= 0) finishChallenge(false);
 }
 
 canvas.addEventListener("mousemove", event => {
   mouse = pointerPosition(event);
-  if (!started || completed) return;
+  if (!started || finished) return;
   if (drawing) strokes[strokes.length - 1].push(scaledPoint(mouse, scene.width, scene.height));
 });
 
 canvas.addEventListener("mousedown", event => {
-  if (!started || completed) return;
+  if (!started || finished) return;
   mouse = pointerPosition(event);
   const panel = { x: scene.width * 0.035, y: scene.height * 0.27, w: scene.width * 0.30, h: scene.height * 0.49 };
   if (mouse.x < panel.x || mouse.x > panel.x + panel.w || mouse.y < panel.y || mouse.y > panel.y + panel.h) return;
@@ -299,19 +306,36 @@ window.addEventListener("mouseup", () => {
   evaluateShape();
 });
 
-startButton.addEventListener("click", () => {
+function resetChallenge() {
   started = true;
-  completed = false;
+  finished = false;
   drawing = false;
   currentShape = 0;
   score = 100;
   strokes = [];
+  remaining = 60;
   successPanel.hidden = true;
+  failurePanel.hidden = true;
   statusText.textContent = "Trace Square";
-  progressText.textContent = "0 / 3 scales · Score 100";
-  startButton.textContent = "Scale Practice Started";
+  progressText.textContent = "0 / 3 shapes · Score 100";
+  timeText.textContent = "Time 60s";
+  startButton.textContent = "Challenge Started";
   startButton.disabled = true;
+  restartButton.hidden = true;
+  clearInterval(timer);
+  timer = setInterval(() => {
+    if (!started || finished) return;
+    remaining--;
+    timeText.textContent = `Time ${remaining}s`;
+    if (remaining <= 0) loseOnTimeout();
+  }, 1000);
   draw();
+}
+
+startButton.addEventListener("click", resetChallenge);
+restartButton.addEventListener("click", () => {
+  startButton.disabled = false;
+  resetChallenge();
 });
 
 window.addEventListener("resize", resize);

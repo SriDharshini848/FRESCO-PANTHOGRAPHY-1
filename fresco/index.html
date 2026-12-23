@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fresco Pantograph – Scale Practice</title>
+  <title>Fresco Pantograph – Beginner Master Challenge</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -11,23 +11,31 @@
     <header class="topbar">
       <div>
         <div class="eyebrow">G1493 · Fresco Pantograph</div>
-        <h1>Level 1 · Phase 3 – Scale Practice</h1>
+        <h1>Level 1 · Phase 4 – Beginner Master Challenge</h1>
       </div>
-      <button id="startButton" type="button">Start Scale Practice</button>
+      <div class="actions">
+        <button id="startButton" type="button">Start Challenge</button>
+        <button id="restartButton" type="button" hidden>Restart</button>
+      </div>
     </header>
 
     <section class="game-area">
       <canvas id="gameCanvas" aria-label="2 to 1 pantograph scaling canvas"></canvas>
       <div class="hud" aria-live="polite">
         <span id="status">Ready</span>
-        <span id="progress">0 / 3 scales · Score 100</span>
+        <span id="progress">0 / 3 shapes · Score 100</span>
+        <span id="time">Time 60s</span>
       </div>
       <div id="instructions" class="instructions">
-        Hold the mouse button and trace the blueprint. The pantograph draws at 2:1 on the target wall.
+        Trace the blueprints in the miniature panel. Your 2:1 pantograph drawing appears on the wall. Beat the clock!
       </div>
       <div id="success" class="success" hidden>
-        <strong>2:1 scale practice complete!</strong>
-        <span>Your scaled drawings reached the required accuracy.</span>
+        <strong>Challenge complete!</strong>
+        <span>Blueprint tracing and 2:1 scaling mastered.</span>
+      </div>
+      <div id="failure" class="success failure" hidden>
+        <strong>Challenge failed</strong>
+        <span>The countdown reached zero.</span>
       </div>
     </section>
   </main>

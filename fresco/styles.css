@@ -50,6 +50,18 @@ h1 {
   box-shadow: 0 3px 0 #59401f;
 }
 
+#restartButton {
+  border: 1px solid #d8bd82;
+  border-radius: 3px;
+  background: #5f5141;
+  color: white;
+  padding: 11px 18px;
+  font: bold 15px Georgia, serif;
+  cursor: pointer;
+}
+
+.actions { display: flex; gap: 8px; }
+
 #startButton:hover { background: #b88343; }
 
 .game-area {
@@ -116,3 +128,4 @@ canvas {
 }
 
 .success[hidden] { display: none; }
+.success.failure { background: #582822ee; }
