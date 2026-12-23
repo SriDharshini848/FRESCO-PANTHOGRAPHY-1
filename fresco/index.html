@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fresco Pantograph – Beginner Master Challenge</title>
+  <title>Fresco Pantograph – Dual Targets</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -11,31 +11,28 @@
     <header class="topbar">
       <div>
         <div class="eyebrow">G1493 · Fresco Pantograph</div>
-        <h1>Level 1 · Phase 4 – Beginner Master Challenge</h1>
+        <h1>Level 2 · Phase 5 – Introduction to Dual Targets</h1>
       </div>
       <div class="actions">
-        <button id="startButton" type="button">Start Challenge</button>
+        <button id="startButton" type="button">Start Dual Targets</button>
         <button id="restartButton" type="button" hidden>Restart</button>
       </div>
     </header>
 
     <section class="game-area">
-      <canvas id="gameCanvas" aria-label="2 to 1 pantograph scaling canvas"></canvas>
+      <canvas id="gameCanvas" aria-label="Dual target pantograph canvas"></canvas>
       <div class="hud" aria-live="polite">
         <span id="status">Ready</span>
-        <span id="progress">0 / 3 shapes · Score 100</span>
-        <span id="time">Time 60s</span>
+        <span id="progress">A 0% · B 0%</span>
+        <span id="time">Time 75s</span>
+        <span id="score">Score 100</span>
       </div>
       <div id="instructions" class="instructions">
-        Trace the blueprints in the miniature panel. Your 2:1 pantograph drawing appears on the wall. Beat the clock!
+        Drag inside either miniature blueprint. Each pantograph drawing is scaled 2:1 onto its matching giant wall.
       </div>
       <div id="success" class="success" hidden>
-        <strong>Challenge complete!</strong>
-        <span>Blueprint tracing and 2:1 scaling mastered.</span>
-      </div>
-      <div id="failure" class="success failure" hidden>
-        <strong>Challenge failed</strong>
-        <span>The countdown reached zero.</span>
+        <strong>Dual targets complete!</strong>
+        <span>Both designs reached the required accuracy.</span>
       </div>
     </section>
   </main>
