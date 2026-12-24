@@ -24,6 +24,18 @@ let strokes = [[], []];
 let accuracy = [0, 0];
 let completed = [false, false];
 let obstacleHits = [false, false];
+let obstacleTime = 0;
+let collisionFlash = 0;
+let lastFrame = performance.now();
+let collisionPenalty = 0;
+
+function movingObstacles(w, h) {
+  const t = obstacleTime;
+  return [
+    { x: w * (0.56 + Math.sin(t * 1.25) * 0.045), y: h * 0.37, w: w * 0.055, h: h * 0.045 },
+    { x: w * (0.56 + Math.cos(t * 1.05) * 0.045), y: h * 0.68, w: w * 0.055, h: h * 0.045 }
+  ];
+}
 
 function resize() {
   const rect = canvas.getBoundingClientRect();
@@ -148,13 +160,13 @@ function drawGuides(w, h) {
     ctx.restore();
   });
 
-  const obstacles = [
-    { x: w * 0.56, y: h * 0.38, w: w * 0.055, h: h * 0.045 },
-    { x: w * 0.56, y: h * 0.70, w: w * 0.055, h: h * 0.045 }
-  ];
+  const obstacles = movingObstacles(w, h);
   obstacles.forEach((obstacle, index) => {
-    ctx.fillStyle = "#6d332f";
+    ctx.fillStyle = collisionFlash > 0 ? "#ef5b43" : "#6d332f";
+    ctx.shadowColor = collisionFlash > 0 ? "#ffcf65" : "transparent";
+    ctx.shadowBlur = collisionFlash > 0 ? 18 : 0;
     ctx.fillRect(obstacle.x, obstacle.y, obstacle.w, obstacle.h);
+    ctx.shadowBlur = 0;
     ctx.strokeStyle = "#2e2420";
     ctx.lineWidth = 2;
     ctx.strokeRect(obstacle.x, obstacle.y, obstacle.w, obstacle.h);
@@ -200,6 +212,10 @@ function drawPantographs(w, h) {
 function draw() {
   if (!scene.width) return;
   const w = scene.width, h = scene.height;
+  const now = performance.now();
+  obstacleTime += (now - lastFrame) / 1000;
+  lastFrame = now;
+  if (collisionFlash > 0) collisionFlash -= 0.016;
   ctx.clearRect(0, 0, w, h);
   drawEnvironment(w, h);
   drawGuides(w, h);
@@ -259,7 +275,7 @@ function evaluate(index) {
 
 function updateHUD() {
   progressText.textContent = `A ${completed[0] ? 100 : accuracy[0]}% · B ${completed[1] ? 100 : accuracy[1]}%`;
-  score = Math.max(0, Math.round((accuracy[0] + accuracy[1]) / 2));
+  score = Math.max(0, 100 - collisionPenalty);
   scoreText.textContent = `Score ${score}`;
 }
 
@@ -270,14 +286,22 @@ canvas.addEventListener("mousemove", event => {
     const currentStroke = strokes[activeTarget][strokes[activeTarget].length - 1];
     const point = scalePoint(mouse, targets(scene.width, scene.height)[activeTarget]);
     currentStroke.push(point);
-    const obstacleY = activeTarget === 0 ? scene.height * 0.38 : scene.height * 0.70;
-    if (point.x >= scene.width * 0.56 && point.x <= scene.width * 0.615 &&
-        point.y >= obstacleY && point.y <= obstacleY + scene.height * 0.045 && !obstacleHits[activeTarget]) {
-      obstacleHits[activeTarget] = true;
-      score = Math.max(0, score - 10);
-      statusText.textContent = `Lane ${activeTarget === 0 ? "A" : "B"} obstacle hit`;
-      scoreText.textContent = `Score ${score}`;
-    }
+    movingObstacles(scene.width, scene.height).forEach((obstacle, lane) => {
+      if (lane !== activeTarget) return;
+      if (point.x >= obstacle.x && point.x <= obstacle.x + obstacle.w &&
+          point.y >= obstacle.y && point.y <= obstacle.y + obstacle.h) {
+        if (!obstacleHits[activeTarget]) {
+          const hitLane = activeTarget;
+          obstacleHits[hitLane] = true;
+          collisionPenalty += 10;
+          score = Math.max(0, score - 10);
+          collisionFlash = 0.8;
+          statusText.textContent = `Lane ${hitLane === 0 ? "A" : "B"} obstacle hit`;
+          scoreText.textContent = `Score ${score}`;
+          setTimeout(() => { obstacleHits[hitLane] = false; }, 650);
+        }
+      }
+    });
   }
 });
 
@@ -313,6 +337,10 @@ function resetChallenge() {
   accuracy = [0, 0];
   completed = [false, false];
   obstacleHits = [false, false];
+  obstacleTime = 0;
+  collisionFlash = 0;
+  lastFrame = performance.now();
+  collisionPenalty = 0;
   successPanel.hidden = true;
   statusText.textContent = "Trace A or B";
   progressText.textContent = "A 0% · B 0%";
