@@ -9,6 +9,7 @@ const scoreText = document.getElementById("score");
 const successPanel = document.getElementById("success");
 const laneAButton = document.getElementById("laneAButton");
 const laneBButton = document.getElementById("laneBButton");
+const failurePanel = document.getElementById("failure");
 
 let started = false;
 let finished = false;
@@ -17,7 +18,7 @@ let activeTarget = null;
 let activeLane = 0;
 let mouse = { x: 0, y: 0 };
 let scene = {};
-let remaining = 75;
+let remaining = 60;
 let timer = null;
 let score = 100;
 let strokes = [[], []];
@@ -268,6 +269,7 @@ function evaluate(index) {
     clearInterval(timer);
     statusText.textContent = "Complete";
     successPanel.hidden = false;
+    failurePanel.hidden = true;
     restartButton.hidden = false;
     startButton.disabled = true;
   }
@@ -331,12 +333,14 @@ function resetChallenge() {
   drawing = false;
   activeTarget = null;
   activeLane = 0;
-  remaining = 75;
+  remaining = 60;
   score = 100;
   strokes = [[], []];
   accuracy = [0, 0];
   completed = [false, false];
   obstacleHits = [false, false];
+  successPanel.hidden = true;
+  failurePanel.hidden = true;
   obstacleTime = 0;
   collisionFlash = 0;
   lastFrame = performance.now();
@@ -344,7 +348,7 @@ function resetChallenge() {
   successPanel.hidden = true;
   statusText.textContent = "Trace A or B";
   progressText.textContent = "A 0% · B 0%";
-  timeText.textContent = "Time 75s";
+  timeText.textContent = "Time 60s";
   scoreText.textContent = "Score 100";
   startButton.textContent = "Challenge Started";
   startButton.disabled = true;
@@ -358,6 +362,7 @@ function resetChallenge() {
       finished = true;
       clearInterval(timer);
       statusText.textContent = "Time up";
+      failurePanel.hidden = false;
       restartButton.hidden = false;
     }
   }, 1000);
