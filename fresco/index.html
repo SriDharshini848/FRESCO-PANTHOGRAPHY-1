@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fresco Pantograph – Dual Targets</title>
+  <title>Fresco Pantograph – Split Lane Practice</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -11,10 +11,12 @@
     <header class="topbar">
       <div>
         <div class="eyebrow">G1493 · Fresco Pantograph</div>
-        <h1>Level 2 · Phase 5 – Introduction to Dual Targets</h1>
+        <h1>Level 2 · Phase 6 – Split Lane Practice</h1>
       </div>
       <div class="actions">
-        <button id="startButton" type="button">Start Dual Targets</button>
+        <button id="laneAButton" type="button">Lane A</button>
+        <button id="laneBButton" type="button">Lane B</button>
+        <button id="startButton" type="button">Start Lanes</button>
         <button id="restartButton" type="button" hidden>Restart</button>
       </div>
     </header>
@@ -28,11 +30,11 @@
         <span id="score">Score 100</span>
       </div>
       <div id="instructions" class="instructions">
-        Drag inside either miniature blueprint. Each pantograph drawing is scaled 2:1 onto its matching giant wall.
+        Switch lanes with Lane A/Lane B, then drag inside the selected miniature blueprint. Avoid the lane obstacles.
       </div>
       <div id="success" class="success" hidden>
-        <strong>Dual targets complete!</strong>
-        <span>Both designs reached the required accuracy.</span>
+        <strong>Split lane practice complete!</strong>
+        <span>Both blueprint lanes reached the required completion level.</span>
       </div>
     </section>
   </main>

@@ -60,6 +60,16 @@ h1 {
   cursor: pointer;
 }
 
+#laneAButton, #laneBButton {
+  border: 1px solid #d8bd82;
+  border-radius: 3px;
+  background: #6f6048;
+  color: #fff8df;
+  padding: 11px 14px;
+  font: bold 15px Georgia, serif;
+  cursor: pointer;
+}
+
 .actions { display: flex; gap: 8px; }
 
 #startButton:hover { background: #b88343; }

@@ -7,11 +7,14 @@ const progressText = document.getElementById("progress");
 const timeText = document.getElementById("time");
 const scoreText = document.getElementById("score");
 const successPanel = document.getElementById("success");
+const laneAButton = document.getElementById("laneAButton");
+const laneBButton = document.getElementById("laneBButton");
 
 let started = false;
 let finished = false;
 let drawing = false;
 let activeTarget = null;
+let activeLane = 0;
 let mouse = { x: 0, y: 0 };
 let scene = {};
 let remaining = 75;
@@ -20,6 +23,7 @@ let score = 100;
 let strokes = [[], []];
 let accuracy = [0, 0];
 let completed = [false, false];
+let obstacleHits = [false, false];
 
 function resize() {
   const rect = canvas.getBoundingClientRect();
@@ -101,6 +105,13 @@ function scalePoint(point, target) {
 
 function drawGuides(w, h) {
   targets(w, h).forEach((target, index) => {
+    ctx.save();
+    ctx.strokeStyle = index === activeLane ? "#fff0a8" : "#76664f";
+    ctx.lineWidth = index === activeLane ? 3 : 2;
+    ctx.setLineDash([8, 8]);
+    line(target.center.x, target.center.y, target.wallCenter.x, target.wallCenter.y, ctx.strokeStyle, ctx.lineWidth);
+    ctx.restore();
+
     ctx.fillStyle = "#efe2bb";
     ctx.strokeStyle = "#5e503c";
     ctx.lineWidth = 3;
@@ -137,6 +148,21 @@ function drawGuides(w, h) {
     ctx.restore();
   });
 
+  const obstacles = [
+    { x: w * 0.56, y: h * 0.38, w: w * 0.055, h: h * 0.045 },
+    { x: w * 0.56, y: h * 0.70, w: w * 0.055, h: h * 0.045 }
+  ];
+  obstacles.forEach((obstacle, index) => {
+    ctx.fillStyle = "#6d332f";
+    ctx.fillRect(obstacle.x, obstacle.y, obstacle.w, obstacle.h);
+    ctx.strokeStyle = "#2e2420";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(obstacle.x, obstacle.y, obstacle.w, obstacle.h);
+    ctx.fillStyle = "#fff1c9";
+    ctx.font = "bold 11px Georgia";
+    ctx.fillText(`LANE ${index === 0 ? "A" : "B"} OBSTACLE`, obstacle.x - 8, obstacle.y - 7);
+  });
+
   strokes.forEach((targetStrokes, targetIndex) => {
     ctx.strokeStyle = "#3f6f55";
     ctx.lineWidth = 4;
@@ -153,7 +179,7 @@ function drawGuides(w, h) {
 function drawPantographs(w, h) {
   targets(w, h).forEach((target, index) => {
     const pivot = { x: w * (index ? 0.12 : 0.10), y: h * (index ? 0.82 : 0.46) };
-    const input = index === activeTarget ? mouse : target.center;
+    const input = index === activeLane ? mouse : target.center;
     const tip = scalePoint(input, target);
     line(pivot.x, pivot.y, input.x, input.y, "#3b3027", 6);
     line(pivot.x + 12, pivot.y - 8, tip.x - 8, tip.y - 8, "#a56f32", 4);
@@ -242,17 +268,27 @@ canvas.addEventListener("mousemove", event => {
   if (!started || finished || activeTarget === null) return;
   if (drawing) {
     const currentStroke = strokes[activeTarget][strokes[activeTarget].length - 1];
-    currentStroke.push(scalePoint(mouse, targets(scene.width, scene.height)[activeTarget]));
+    const point = scalePoint(mouse, targets(scene.width, scene.height)[activeTarget]);
+    currentStroke.push(point);
+    const obstacleY = activeTarget === 0 ? scene.height * 0.38 : scene.height * 0.70;
+    if (point.x >= scene.width * 0.56 && point.x <= scene.width * 0.615 &&
+        point.y >= obstacleY && point.y <= obstacleY + scene.height * 0.045 && !obstacleHits[activeTarget]) {
+      obstacleHits[activeTarget] = true;
+      score = Math.max(0, score - 10);
+      statusText.textContent = `Lane ${activeTarget === 0 ? "A" : "B"} obstacle hit`;
+      scoreText.textContent = `Score ${score}`;
+    }
   }
 });
 
 canvas.addEventListener("mousedown", event => {
   if (!started || finished) return;
   mouse = pointerPosition(event);
-  const pair = targets(scene.width, scene.height).findIndex((target, i) =>
-    !completed[i] && mouse.x >= target.blueprint.x && mouse.x <= target.blueprint.x + target.blueprint.w &&
-    mouse.y >= target.blueprint.y && mouse.y <= target.blueprint.y + target.blueprint.h);
-  if (pair < 0) return;
+  const target = targets(scene.width, scene.height)[activeLane];
+  if (completed[activeLane] ||
+      mouse.x < target.blueprint.x || mouse.x > target.blueprint.x + target.blueprint.w ||
+      mouse.y < target.blueprint.y || mouse.y > target.blueprint.y + target.blueprint.h) return;
+  const pair = activeLane;
   activeTarget = pair;
   drawing = true;
   strokes[pair].push([scalePoint(mouse, targets(scene.width, scene.height)[pair])]);
@@ -270,11 +306,13 @@ function resetChallenge() {
   finished = false;
   drawing = false;
   activeTarget = null;
+  activeLane = 0;
   remaining = 75;
   score = 100;
   strokes = [[], []];
   accuracy = [0, 0];
   completed = [false, false];
+  obstacleHits = [false, false];
   successPanel.hidden = true;
   statusText.textContent = "Trace A or B";
   progressText.textContent = "A 0% · B 0%";
@@ -297,6 +335,16 @@ function resetChallenge() {
   }, 1000);
   draw();
 }
+
+laneAButton.addEventListener("click", () => {
+  activeLane = 0;
+  statusText.textContent = "Lane A selected";
+});
+
+laneBButton.addEventListener("click", () => {
+  activeLane = 1;
+  statusText.textContent = "Lane B selected";
+});
 
 startButton.addEventListener("click", resetChallenge);
 restartButton.addEventListener("click", resetChallenge);
