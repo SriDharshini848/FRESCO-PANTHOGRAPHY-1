@@ -10,6 +10,7 @@ const successPanel = document.getElementById("success");
 const laneAButton = document.getElementById("laneAButton");
 const laneBButton = document.getElementById("laneBButton");
 const failurePanel = document.getElementById("failure");
+const currentText = document.getElementById("current");
 
 let started = false;
 let finished = false;
@@ -29,6 +30,14 @@ let obstacleTime = 0;
 let collisionFlash = 0;
 let lastFrame = performance.now();
 let collisionPenalty = 0;
+let tideTime = 0;
+
+function tideOffset(w, h) {
+  return {
+    x: Math.sin(tideTime * 0.8) * w * 0.018,
+    y: Math.cos(tideTime * 0.55) * h * 0.008
+  };
+}
 
 function movingObstacles(w, h) {
   const t = obstacleTime;
@@ -84,6 +93,20 @@ function targets(w, h) {
 
 function drawEnvironment(w, h) {
   rect(0, 0, w, h, "#c6b998");
+  ctx.save();
+  ctx.globalAlpha = 0.35;
+  ctx.strokeStyle = "#74aeb5";
+  ctx.lineWidth = 2;
+  for (let row = 0; row < 7; row++) {
+    const y = h * (0.18 + row * 0.11);
+    ctx.beginPath();
+    for (let x = w * 0.34; x <= w * 0.99; x += 12) {
+      const yy = y + Math.sin(x * 0.025 + tideTime * 1.8 + row) * 5;
+      x === w * 0.34 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
   ctx.save();
   ctx.beginPath();
   ctx.arc(w * 0.68, h * 0.46, w * 0.31, Math.PI, 0);
@@ -193,7 +216,9 @@ function drawPantographs(w, h) {
   targets(w, h).forEach((target, index) => {
     const pivot = { x: w * (index ? 0.12 : 0.10), y: h * (index ? 0.82 : 0.46) };
     const input = index === activeLane ? mouse : target.center;
-    const tip = scalePoint(input, target);
+    const flow = tideOffset(w, h);
+    const tipBase = scalePoint(input, target);
+    const tip = { x: tipBase.x + flow.x, y: tipBase.y + flow.y };
     line(pivot.x, pivot.y, input.x, input.y, "#3b3027", 6);
     line(pivot.x + 12, pivot.y - 8, tip.x - 8, tip.y - 8, "#a56f32", 4);
     ctx.fillStyle = "#3b3027";
@@ -215,6 +240,7 @@ function draw() {
   const w = scene.width, h = scene.height;
   const now = performance.now();
   obstacleTime += (now - lastFrame) / 1000;
+  tideTime += (now - lastFrame) / 1000;
   lastFrame = now;
   if (collisionFlash > 0) collisionFlash -= 0.016;
   ctx.clearRect(0, 0, w, h);
@@ -286,7 +312,9 @@ canvas.addEventListener("mousemove", event => {
   if (!started || finished || activeTarget === null) return;
   if (drawing) {
     const currentStroke = strokes[activeTarget][strokes[activeTarget].length - 1];
-    const point = scalePoint(mouse, targets(scene.width, scene.height)[activeTarget]);
+    const flow = tideOffset(scene.width, scene.height);
+    const base = scalePoint(mouse, targets(scene.width, scene.height)[activeTarget]);
+    const point = { x: base.x + flow.x, y: base.y + flow.y };
     currentStroke.push(point);
     movingObstacles(scene.width, scene.height).forEach((obstacle, lane) => {
       if (lane !== activeTarget) return;
@@ -317,7 +345,9 @@ canvas.addEventListener("mousedown", event => {
   const pair = activeLane;
   activeTarget = pair;
   drawing = true;
-  strokes[pair].push([scalePoint(mouse, targets(scene.width, scene.height)[pair])]);
+  const flow = tideOffset(scene.width, scene.height);
+  const base = scalePoint(mouse, targets(scene.width, scene.height)[pair]);
+  strokes[pair].push([{ x: base.x + flow.x, y: base.y + flow.y }]);
 });
 
 window.addEventListener("mouseup", () => {
@@ -345,6 +375,8 @@ function resetChallenge() {
   collisionFlash = 0;
   lastFrame = performance.now();
   collisionPenalty = 0;
+  tideTime = 0;
+  currentText.textContent = "Current → East";
   successPanel.hidden = true;
   statusText.textContent = "Trace A or B";
   progressText.textContent = "A 0% · B 0%";
@@ -358,6 +390,7 @@ function resetChallenge() {
     if (!started || finished) return;
     remaining--;
     timeText.textContent = `Time ${remaining}s`;
+    currentText.textContent = tideOffset(scene.width, scene.height).x >= 0 ? "Current → East" : "Current → West";
     if (remaining <= 0) {
       finished = true;
       clearInterval(timer);
