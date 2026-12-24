@@ -34,8 +34,8 @@ let tideTime = 0;
 
 function tideOffset(w, h) {
   return {
-    x: Math.sin(tideTime * 0.8) * w * 0.018,
-    y: Math.cos(tideTime * 0.55) * h * 0.008
+    x: -w * (0.032 + Math.sin(tideTime * 1.1) * 0.008),
+    y: Math.cos(tideTime * 0.7) * h * 0.012
   };
 }
 
@@ -101,8 +101,12 @@ function drawEnvironment(w, h) {
     const y = h * (0.18 + row * 0.11);
     ctx.beginPath();
     for (let x = w * 0.34; x <= w * 0.99; x += 12) {
-      const yy = y + Math.sin(x * 0.025 + tideTime * 1.8 + row) * 5;
-      x === w * 0.34 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy);
+      const flowX = -tideTime * w * 0.018;
+      const span = w * 0.65;
+      const wrapped = ((x + flowX - w * 0.34) % span + span) % span;
+      const xx = w * 0.34 + wrapped;
+      const yy = y + Math.sin((x - tideTime * 70) * 0.03 + row) * 7;
+      x === w * 0.34 ? ctx.moveTo(xx, yy) : ctx.lineTo(xx, yy);
     }
     ctx.stroke();
   }
@@ -232,7 +236,7 @@ function drawPantographs(w, h) {
   });
   ctx.fillStyle = "#fff7dc";
   ctx.font = "bold 14px Georgia";
-  ctx.fillText("2:1", w * 0.42, h * 0.16);
+  ctx.fillText("2:1 · STRONG EBB", w * 0.42, h * 0.16);
 }
 
 function draw() {
@@ -376,7 +380,7 @@ function resetChallenge() {
   lastFrame = performance.now();
   collisionPenalty = 0;
   tideTime = 0;
-  currentText.textContent = "Current → East";
+  currentText.textContent = "Ebb ← West · Strength: Strong";
   successPanel.hidden = true;
   statusText.textContent = "Trace A or B";
   progressText.textContent = "A 0% · B 0%";
@@ -390,7 +394,7 @@ function resetChallenge() {
     if (!started || finished) return;
     remaining--;
     timeText.textContent = `Time ${remaining}s`;
-    currentText.textContent = tideOffset(scene.width, scene.height).x >= 0 ? "Current → East" : "Current → West";
+    currentText.textContent = "Ebb ← West · Strength: Strong";
     if (remaining <= 0) {
       finished = true;
       clearInterval(timer);
